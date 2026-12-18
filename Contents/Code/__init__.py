@@ -19,7 +19,8 @@ SCENE_QUERY = """
 query FindScene($id: ID!) {
   findScene(id: $id) {
     id title details urls date organized rating100
-    files { path }
+    files { path duration }
+    scene_markers { title seconds end_seconds primary_tag { name } }
     paths { screenshot }
     studio { id name parent_studio { id name } }
     stash_ids { stash_id endpoint }
@@ -318,6 +319,8 @@ class StashPlexAgent(Agent.Movies):
         run_step('genres', self.set_genres, metadata, data)
         run_step('performers', self.set_roles, metadata, data)
         run_step('images', self.set_images, metadata, data)
+        if Prefs['AddMarkerChapters']:
+            run_step('chapters', self.set_chapters, metadata, data)
         if Prefs['AddPlexURL']:
             run_step('Plex URL in Stash', self.add_plex_url, media, data)
 
@@ -461,6 +464,23 @@ class StashPlexAgent(Agent.Movies):
             role.name = performer_label(performer)
             if performer.get('image_path'):
                 role.photo = with_api_key(performer['image_path'])
+
+    def set_chapters(self, metadata, data):
+        """Stash markers become chapters; a marker without an end runs to the next one."""
+        markers = sorted(data.get('scene_markers') or [], key=lambda m: m.get('seconds') or 0)
+        durations = [f.get('duration') for f in data.get('files') or [] if f.get('duration')]
+        metadata.chapters.clear()
+        for i, marker in enumerate(markers):
+            end = marker.get('end_seconds')
+            if end is None:
+                end = markers[i + 1].get('seconds') if i + 1 < len(markers) else (durations[0] if durations else None)
+            chapter = metadata.chapters.new()
+            chapter.title = (to_unicode(marker.get('title')).strip()
+                             or to_unicode((marker.get('primary_tag') or {}).get('name')))
+            chapter.start_time_offset = int((marker.get('seconds') or 0) * 1000)
+            if end is not None:
+                chapter.end_time_offset = int(end * 1000)
+        LogDebug(u'Set %d chapter(s) from Stash markers' % len(markers))
 
     def set_images(self, metadata, data):
         # Images are keyed by their Stash URL, which carries a ?t= timestamp that changes when the

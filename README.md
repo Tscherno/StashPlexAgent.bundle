@@ -3,6 +3,8 @@ A very simplistic (and very much a work in progress) Plex agent to pull metadata
 
 Scenes are matched based on filename (without path or extension), so files must be scanned into Stash with their current filename.  A scene whose file name matches exactly is preferred over scenes whose names merely contain it.  If Plex and Stash see the same folder paths, the "UseFullMediaPath" preference matches on the whole path instead.  For a manual match, "Fix Match" with the Stash scene ID as the title (for example `12345`) picks that scene directly.
 
+With "Use Stash markers as chapters" enabled, the scene's Stash markers appear as chapters in Plex. A marker without an end time runs until the next marker, the last one until the end of the file.
+
 Requires Stash v0.27 or newer (it reads scene Groups, which replaced Movies in v0.27).
 
 Preferences are set under the plugin, or in the library definition (if you set it as the primary agent for the library).  I'm using "Video Files Scanner" with it.

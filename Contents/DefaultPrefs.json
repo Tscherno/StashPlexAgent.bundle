@@ -198,6 +198,12 @@
         "default": false
     },
     {
+        "id": "AddMarkerChapters",
+        "label": "Use Stash markers as chapters",
+        "type": "bool",
+        "default": false
+    },
+    {
         "id": "AddPlexURL",
         "label": "Adds the Plex media ID to the scene in Stash; allows Stash to update Plex metadata.",
         "type": "bool",
