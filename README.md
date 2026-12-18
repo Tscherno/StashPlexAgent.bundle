@@ -1,7 +1,7 @@
 # StashPlexAgent.bundle
 A very simplistic (and very much a work in progress) Plex agent to pull metadata from Stash.
 
-Scenes are matched based on filename (without path or extension), so files must be scanned into Stash with their current filename.  A scene whose file name matches exactly is preferred over scenes whose names merely contain it.  If Plex and Stash see the same folder paths, the "UseFullMediaPath" preference matches on the whole path instead.
+Scenes are matched based on filename (without path or extension), so files must be scanned into Stash with their current filename.  A scene whose file name matches exactly is preferred over scenes whose names merely contain it.  If Plex and Stash see the same folder paths, the "UseFullMediaPath" preference matches on the whole path instead.  For a manual match, "Fix Match" with the Stash scene ID as the title (for example `12345`) picks that scene directly.
 
 Requires Stash v0.27 or newer (it reads scene Groups, which replaced Movies in v0.27).
 

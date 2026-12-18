@@ -220,6 +220,11 @@ class StashPlexAgent(Agent.Movies):
     accepts_from = ['com.plexapp.agents.xbmcnfo', 'com.plexapp.agents.phoenixadult', 'com.plexapp.agents.data18-phoenix', 'com.plexapp.agents.adultdvdempire']
 
     def search(self, results, media, lang=Locale.Language.English):
+        # A manual match with a numeric title ("Fix Match" > search for 12345) is taken as a Stash scene ID.
+        manual = to_unicode(getattr(media, 'name', None)).strip()
+        if manual.isdigit() and self.search_by_id(results, manual, lang):
+            return
+
         path = to_unicode(String.Unquote(media.items[0].parts[0].file))
         stem = path_stem(path)
         if not stem:
@@ -262,6 +267,24 @@ class StashPlexAgent(Agent.Movies):
             Log(u'Title found: %s  Score: %d  ID: %s' % (name, score, scene['id']))
             extra = {'year': int(date[:4])} if date[:4].isdigit() else {}
             results.Append(MetadataSearchResult(id=str(scene['id']), name=name, score=score, lang=lang, **extra))
+
+    def search_by_id(self, results, scene_id, lang):
+        try:
+            scene = stash_graphql(SCENE_QUERY, {'id': scene_id}).get('findScene')
+        except Exception as e:
+            Log.Exception(u'Stash lookup of scene %s failed: %s' % (scene_id, e))
+            return False
+        if not scene:
+            Log(u'No scene with ID %s in Stash, falling back to the file name' % scene_id)
+            return False
+        date = to_unicode(scene.get('date'))
+        title = to_unicode(scene.get('title')).strip() or scene_id
+        fallback = u'%s - %s' % (title, date) if date else title
+        name = FormattedTitle(scene, fallback) if Prefs['UseFormattedTitle'] else fallback
+        Log(u'Title found by ID: %s  ID: %s' % (name, scene['id']))
+        extra = {'year': int(date[:4])} if date[:4].isdigit() else {}
+        results.Append(MetadataSearchResult(id=str(scene['id']), name=name, score=100, lang=lang, **extra))
+        return True
 
     def update(self, metadata, media, lang=Locale.Language.English, force=False):
         Log(u'update(%s)' % metadata.id)
@@ -492,11 +515,15 @@ class StashPlexAgent(Agent.Movies):
 
     def add_plex_url(self, media, data):
         plex_url = u'plex/library/metadata/%s' % media.id
-        if plex_url in (data.get('urls') or []):
-            LogDebug(u'Plex URL already exists on the Stash scene')
+        urls = data.get('urls') or []
+        # Plex hands out a new metadata ID when an item is re-added, so drop older Plex URLs
+        # instead of piling them up; they would only point at items that no longer exist.
+        others = [url for url in urls if not url.startswith(u'plex/library/metadata/')]
+        if plex_url in urls and len(urls) == len(others) + 1:
+            LogDebug(u'Plex URL already up to date on the Stash scene')
             return
-        Log(u'Adding Plex URL %s to Stash scene %s' % (plex_url, data['id']))
-        stash_graphql(ADD_URL_MUTATION, {'input': {'ids': [data['id']], 'urls': {'values': [plex_url], 'mode': 'ADD'}}})
+        Log(u'Setting Plex URL %s on Stash scene %s' % (plex_url, data['id']))
+        stash_graphql(ADD_URL_MUTATION, {'input': {'ids': [data['id']], 'urls': {'values': others + [plex_url], 'mode': 'SET'}}})
 
 
 def ValidatePrefs():
